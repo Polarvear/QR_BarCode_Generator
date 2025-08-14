@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR/바코드 생성기 · 오프라인 정적페이지</title>
+  <meta name="description" content="DB 없이도 동작하는 QR/바코드 생성기. QR(ECL 선택), Code128/EAN-13/UPC/Code39/ITF/Codabar 지원. PNG/SVG 다운로드 가능." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QR Code library (davidshimjs/qrcodejs) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <!-- JsBarcode for barcodes -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <style>
+    :root { color-scheme: light dark; }
+    .card { @apply bg-white/70 dark:bg-slate-900/60 backdrop-blur shadow-lg rounded-2xl border border-slate-200 dark:border-slate-800;} 
+    .field { @apply flex items-center gap-2; }
+    .label { @apply w-24 shrink-0 text-sm text-slate-600 dark:text-slate-300; }
+    .input { @apply w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:ring-2 focus:ring-indigo-500; }
+    .btn { @apply inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:shadow active:scale-[.99]; }
+    .btn-primary { @apply bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700; }
+    .btn-ghost { @apply bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200; }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 text-slate-900 dark:text-slate-100">
+  <div class="max-w-6xl mx-auto p-4 md:p-8">
+    <header class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold">QR/바코드 생성기</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">오프라인 가능 · PNG/SVG 내보내기</p>
+      </div>
+      <div class="flex gap-2">
+        <button id="btnReset" class="btn btn-ghost">초기화</button>
+        <button id="btnExample" class="btn btn-ghost">예시 입력</button>
+        <button id="btnGenerate" class="btn btn-primary">생성하기</button>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Controls -->
+      <section class="card p-4 md:p-6">
+        <div class="grid gap-4">
+          <div class="field">
+            <label class="label">종류</label>
+            <select id="kind" class="input">
+              <option value="qr">QR 코드</option>
+              <option value="barcode">바코드</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="label">내용</label>
+            <textarea id="content" class="input h-24" placeholder="텍스트 또는 URL을 입력하세요"></textarea>
+          </div>
+
+          <!-- QR options -->
+          <div id="qrOptions" class="grid gap-3">
+            <div class="field">
+              <label class="label">크기(px)</label>
+              <input id="qrSize" type="number" min="64" max="2048" value="280" class="input" />
+            </div>
+            <div class="field">
+              <label class="label">오류정정</label>
+              <select id="qrECL" class="input">
+                <option value="L">L (7%)</option>
+                <option value="M" selected>M (15%)</option>
+                <option value="Q">Q (25%)</option>
+                <option value="H">H (30%)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Barcode options -->
+          <div id="barOptions" class="grid gap-3 hidden">
+            <div class="field">
+              <label class="label">규격</label>
+              <select id="barFormat" class="input">
+                <option value="code128">Code128 (범용)</option>
+                <option value="ean13">EAN-13 (숫자 12~13)</option>
+                <option value="ean8">EAN-8 (숫자 7~8)</option>
+                <option value="upc">UPC-A (숫자 11~12)</option>
+                <option value="code39">Code39</option>
+                <option value="itf14">ITF-14</option>
+                <option value="codabar">Codabar</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="field"><label class="label">선 굵기</label><input id="barLine" type="number" min="1" max="10" value="2" class="input" /></div>
+              <div class="field"><label class="label">높이(px)</label><input id="barHeight" type="number" min="40" max="600" value="120" class="input" /></div>
+            </div>
+            <div class="field">
+              <label class="label">문구표시</label>
+              <select id="barDisp" class="input">
+                <option value="true" selected>표시</option>
+                <option value="false">숨김</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Common options -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="field"><label class="label">전경색</label><input id="fg" type="color" value="#111827" class="input" /></div>
+            <div class="field"><label class="label">배경색</label><input id="bg" type="color" value="#ffffff" class="input" /></div>
+            <div class="field"><label class="label">여백(px)</label><input id="margin" type="number" min="0" max="64" value="4" class="input" /></div>
+            <div class="field"><label class="label">배율</label><input id="scale" type="number" min="1" max="8" value="2" class="input" /></div>
+          </div>
+
+          <p class="text-xs text-slate-500 dark:text-slate-400">※ EAN/UPC는 숫자만 허용, 자리수는 자동 체크디지트 계산 지원 (JsBarcode).</p>
+          <div id="msg" class="text-sm text-red-600 dark:text-red-400"></div>
+        </div>
+      </section>
+
+      <!-- Preview & Export -->
+      <section class="card p-4 md:p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-semibold">미리보기</h2>
+          <div class="flex gap-2">
+            <button id="btnPng" class="btn btn-ghost" title="PNG로 저장">PNG 다운로드</button>
+            <button id="btnSvg" class="btn btn-ghost" title="SVG로 저장 (바코드)">SVG 다운로드</button>
+          </div>
+        </div>
+        <div id="previewWrap" class="w-full min-h-64 aspect-square md:aspect-auto grid place-items-center bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 p-4 overflow-auto"></div>
+      </section>
+    </div>
+
+    <footer class="mt-8 text-center text-xs text-slate-500 dark:text-slate-400">
+    </footer>
+  </div>
+
+  <script>
+    const els = {
+      kind: document.getElementById('kind'),
+      content: document.getElementById('content'),
+      // QR
+      qrOptions: document.getElementById('qrOptions'),
+      qrSize: document.getElementById('qrSize'),
+      qrECL: document.getElementById('qrECL'),
+      // Bar
+      barOptions: document.getElementById('barOptions'),
+      barFormat: document.getElementById('barFormat'),
+      barLine: document.getElementById('barLine'),
+      barHeight: document.getElementById('barHeight'),
+      barDisp: document.getElementById('barDisp'),
+      // Common
+      fg: document.getElementById('fg'),
+      bg: document.getElementById('bg'),
+      margin: document.getElementById('margin'),
+      scale: document.getElementById('scale'),
+      // UI
+      preview: document.getElementById('previewWrap'),
+      msg: document.getElementById('msg'),
+      btnGenerate: document.getElementById('btnGenerate'),
+      btnPng: document.getElementById('btnPng'),
+      btnSvg: document.getElementById('btnSvg'),
+      btnReset: document.getElementById('btnReset'),
+      btnExample: document.getElementById('btnExample'),
+    };
+
+    let currentKind = 'qr';
+    let qrInstance = null; // for qrcodejs
+
+    function setKind(kind){
+      currentKind = kind;
+      els.qrOptions.classList.toggle('hidden', kind !== 'qr');
+      els.barOptions.classList.toggle('hidden', kind !== 'barcode');
+      els.btnSvg.disabled = (kind !== 'barcode');
+      generate();
+    }
+
+    els.kind.addEventListener('change', (e)=> setKind(e.target.value));
+
+    function clearPreview(){
+      els.preview.innerHTML = '';
+      els.msg.textContent = '';
+    }
+
+    function validate(){
+      if(!els.content.value){
+        return '내용을 입력하세요.';
+      }
+      if(currentKind === 'barcode'){
+        const fmt = els.barFormat.value;
+        const v = els.content.value.trim();
+        if(['ean13','ean8','upc','itf14'].includes(fmt)){
+          if(!/^\d+$/.test(v)){
+            return '선택한 규격은 숫자만 허용됩니다.';
+          }
+        }
+      }
+      return '';
+    }
+
+    function generateQR(){
+      // qrcodejs는 내부에 img 또는 canvas를 생성함. dataURL 기반이라 다운로드 용이.
+      const size = clamp(parseInt(els.qrSize.value)||280, 64, 2048);
+      const eclMap = { L: QRCode.CorrectLevel.L, M: QRCode.CorrectLevel.M, Q: QRCode.CorrectLevel.Q, H: QRCode.CorrectLevel.H };
+
+      const host = document.createElement('div');
+      els.preview.appendChild(host);
+
+      qrInstance = new QRCode(host, {
+        text: els.content.value,
+        width: size,
+        height: size,
+        colorDark: els.fg.value,
+        colorLight: els.bg.value,
+        correctLevel: eclMap[els.qrECL.value] || QRCode.CorrectLevel.M,
+      });
+
+      // 여백 및 배율은 다운로드 시 반영
+      // 프리뷰에는 CSS로 패딩만 주어 여백 느낌
+      host.style.padding = `${clamp(parseInt(els.margin.value)||0,0,64)}px`;
+    }
+
+    function generateBarcode(){
+      const wrap = document.createElement('div');
+      wrap.className = 'grid gap-2 place-items-center';
+
+      // Canvas (PNG 다운로드용)
+      const canvas = document.createElement('canvas');
+      wrap.appendChild(canvas);
+
+      // SVG (선택적 미리보기/다운로드)
+      const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
+      svg.style.maxWidth = '100%';
+      wrap.appendChild(svg);
+
+      els.preview.appendChild(wrap);
+
+      const opts = {
+        format: mapFormat(els.barFormat.value),
+        lineColor: els.fg.value,
+        background: els.bg.value,
+        width: clamp(parseInt(els.barLine.value)||2,1,10),
+        height: clamp(parseInt(els.barHeight.value)||120,40,600),
+        displayValue: els.barDisp.value === 'true',
+        margin: clamp(parseInt(els.margin.value)||0,0,64),
+        font: 'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans KR, Arial',
+      };
+
+      // 그리기
+      JsBarcode(canvas, els.content.value, opts);
+      JsBarcode(svg, els.content.value, opts);
+    }
+
+    function mapFormat(v){
+      switch(v){
+        case 'ean13': return 'EAN13';
+        case 'ean8': return 'EAN8';
+        case 'upc': return 'UPC';
+        case 'code39': return 'CODE39';
+        case 'itf14': return 'ITF14';
+        case 'codabar': return 'codabar';
+        default: return 'CODE128';
+      }
+    }
+
+    function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+
+    function generate(){
+      clearPreview();
+      const err = validate();
+      if(err){ els.msg.textContent = err; return; }
+      if(currentKind === 'qr') generateQR(); else generateBarcode();
+    }
+
+    // Downloads
+    function downloadPNG(){
+      if(currentKind === 'qr'){
+        const img = els.preview.querySelector('img');
+        const canvas = els.preview.querySelector('canvas');
+        const src = img?.src || (canvas ? canvas.toDataURL('image/png') : null);
+        if(!src){ return toast('먼저 생성하세요.'); }
+        triggerDownload(src, `qr_${Date.now()}.png`);
+      } else {
+        const canvas = els.preview.querySelector('canvas');
+        if(!canvas){ return toast('먼저 생성하세요.'); }
+        const scale = clamp(parseInt(els.scale.value)||2,1,8);
+        const m = clamp(parseInt(els.margin.value)||0,0,64);
+        // 고해상도 렌더링
+        const tmp = document.createElement('canvas');
+        const w = canvas.width, h = canvas.height;
+        tmp.width = w * scale; tmp.height = h * scale;
+        const ctx = tmp.getContext('2d');
+        ctx.fillStyle = els.bg.value; ctx.fillRect(0,0,tmp.width,tmp.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(canvas, 0, 0, tmp.width, tmp.height);
+        // 여백 추가
+        if(m>0){
+          const withMargin = document.createElement('canvas');
+          withMargin.width = tmp.width + m*2*scale; withMargin.height = tmp.height + m*2*scale;
+          const c2 = withMargin.getContext('2d');
+          c2.fillStyle = els.bg.value; c2.fillRect(0,0,withMargin.width,withMargin.height);
+          c2.drawImage(tmp, m*scale, m*scale);
+          triggerDownload(withMargin.toDataURL('image/png'), `barcode_${Date.now()}.png`);
+          return;
+        }
+        triggerDownload(tmp.toDataURL('image/png'), `barcode_${Date.now()}.png`);
+      }
+    }
+
+    function downloadSVG(){
+      if(currentKind !== 'barcode'){ return toast('바코드에서만 SVG 저장이 가능합니다.'); }
+      const svg = els.preview.querySelector('svg');
+      if(!svg){ return toast('먼저 생성하세요.'); }
+      const serializer = new XMLSerializer();
+      let src = serializer.serializeToString(svg);
+      // ensure xmlns
+      if(!src.includes('xmlns="http://www.w3.org/2000/svg"')){
+        src = src.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+      }
+      const blob = new Blob([src], {type: 'image/svg+xml;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, `barcode_${Date.now()}.svg`);
+      setTimeout(()=>URL.revokeObjectURL(url), 5000);
+    }
+
+    function triggerDownload(href, filename){
+      const a = document.createElement('a');
+      a.href = href; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    function toast(text){
+      els.msg.textContent = text;
+      setTimeout(()=>{ if(els.msg.textContent === text) els.msg.textContent = ''; }, 2500);
+    }
+
+    // Example & Reset
+    function fillExample(){
+      if(currentKind === 'qr'){
+        els.content.value = 'https://your-domain.example/';
+        els.qrECL.value = 'M';
+        els.qrSize.value = 280;
+      } else {
+        els.content.value = '880123456789'; // EAN/UPC 예시 숫자
+        els.barFormat.value = 'ean13';
+        els.barLine.value = 2;
+        els.barHeight.value = 120;
+        els.barDisp.value = 'true';
+      }
+      generate();
+    }
+
+    function resetAll(){
+      els.kind.value = 'qr'; setKind('qr');
+      els.content.value = '';
+      els.qrSize.value = 280; els.qrECL.value = 'M';
+      els.barFormat.value = 'code128'; els.barLine.value = 2; els.barHeight.value = 120; els.barDisp.value = 'true';
+      els.fg.value = '#111827'; els.bg.value = '#ffffff'; els.margin.value = 4; els.scale.value = 2;
+      clearPreview();
+    }
+
+    // Events
+    els.btnGenerate.addEventListener('click', generate);
+    els.btnPng.addEventListener('click', downloadPNG);
+    els.btnSvg.addEventListener('click', downloadSVG);
+    els.btnReset.addEventListener('click', resetAll);
+    els.btnExample.addEventListener('click', fillExample);
+
+    // Auto-generate on input change (debounced)
+    let t;
+    document.addEventListener('input', (e)=>{
+      if(['content','qrSize','qrECL','barFormat','barLine','barHeight','barDisp','fg','bg','margin','scale'].includes(e.target.id)){
+        clearTimeout(t); t = setTimeout(generate, 250);
+      }
+    });
+
+    // Init
+    setKind('qr');
+  </script>
+</body>
+</html>
